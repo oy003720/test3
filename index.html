@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>제주 주요 장소 지도</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <!-- Leaflet JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;600;700&family=Noto+Serif+KR:wght@400;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sea:        #0e6e8c;
+      --sea-light:  #e8f4f8;
+      --lava:       #3a3a3a;
+      --oreum:      #5b8a5e;
+      --sand:       #f5f0e8;
+      --tangerine:  #e87230;
+      --white:      #ffffff;
+      --shadow:     0 4px 24px rgba(14,110,140,0.13);
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: var(--sand);
+      color: var(--lava);
+    }
+
+    /* ─── 헤더 ─── */
+    header {
+      background: var(--sea);
+      color: var(--white);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+      position: relative;
+      z-index: 1000;
+    }
+
+    .header-icon {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .header-text h1 {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-text p {
+      font-size: 0.78rem;
+      opacity: 0.78;
+      margin-top: 2px;
+      font-weight: 300;
+    }
+
+    /* ─── 레이아웃 ─── */
+    .layout {
+      display: flex;
+      height: calc(100vh - 72px);
+    }
+
+    /* ─── 사이드바 ─── */
+    aside {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--white);
+      border-right: 1px solid #dde8ec;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .aside-title {
+      padding: 20px 20px 12px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--sea);
+      border-bottom: 1px solid #eef2f4;
+    }
+
+    .place-card {
+      padding: 16px 20px;
+      border-bottom: 1px solid #eef2f4;
+      cursor: pointer;
+      transition: background 0.18s;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .place-card:hover {
+      background: var(--sea-light);
+    }
+
+    .place-card.active {
+      background: var(--sea-light);
+      border-left: 3px solid var(--sea);
+    }
+
+    .place-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .place-icon.airport  { background: #e0f0fa; }
+    .place-icon.school   { background: #fde8d8; }
+    .place-icon.uni      { background: #e2f0e3; }
+
+    .place-info h3 {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .place-info p {
+      font-size: 0.75rem;
+      color: #6b8291;
+      line-height: 1.45;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    .badge.airport { background: #cdeaf7; color: #0762a0; }
+    .badge.school  { background: #fdd7be; color: #b84a0e; }
+    .badge.uni     { background: #c9e8cb; color: #2e6b30; }
+
+    .aside-footer {
+      margin-top: auto;
+      padding: 16px 20px;
+      font-size: 0.72rem;
+      color: #99adb8;
+      border-top: 1px solid #eef2f4;
+    }
+
+    /* ─── 지도 ─── */
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+
+    /* ─── Leaflet 팝업 커스텀 ─── */
+    .custom-popup .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      border: none;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .custom-popup .leaflet-popup-content {
+      margin: 0;
+      width: 220px !important;
+    }
+
+    .popup-header {
+      padding: 12px 14px 10px;
+      font-family: 'Noto Serif KR', serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    .popup-header.airport { background: var(--sea); }
+    .popup-header.school  { background: var(--tangerine); }
+    .popup-header.uni     { background: var(--oreum); }
+
+    .popup-body {
+      padding: 10px 14px 12px;
+      font-size: 0.8rem;
+      color: #444;
+      line-height: 1.55;
+    }
+
+    /* ─── 커스텀 마커 ─── */
+    .custom-marker {
+      width: 38px;
+      height: 38px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+      border: 2px solid rgba(255,255,255,0.7);
+    }
+
+    .custom-marker span {
+      transform: rotate(45deg);
+      font-size: 1.1rem;
+    }
+
+    .marker-airport { background: var(--sea); }
+    .marker-school  { background: var(--tangerine); }
+    .marker-uni     { background: var(--oreum); }
+
+    /* ─── 반응형 ─── */
+    @media (max-width: 640px) {
+      aside { width: 100%; height: 200px; border-right: none; border-bottom: 1px solid #dde8ec; }
+      .layout { flex-direction: column; height: calc(100vh - 72px); }
+      #map { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">🗺️</div>
+  <div class="header-text">
+    <h1>제주 주요 장소 지도</h1>
+    <p>Jeju International Airport · 중앙여자고등학교 · 제주대학교</p>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 사이드바 -->
+  <aside>
+    <div class="aside-title">장소 목록</div>
+
+    <div class="place-card" id="card-airport" onclick="flyTo('airport')">
+      <div class="place-icon airport">✈️</div>
+      <div class="place-info">
+        <h3>제주 국제공항</h3>
+        <p>제주특별자치도 제주시 공항로 2</p>
+        <span class="badge airport">공항</span>
+      </div>
+    </div>
+
+    <div class="place-card" id="card-school" onclick="flyTo('school')">
+      <div class="place-icon school">🏫</div>
+      <div class="place-info">
+        <h3>중앙여자고등학교</h3>
+        <p>제주특별자치도 제주시 중앙로 58</p>
+        <span class="badge school">고등학교</span>
+      </div>
+    </div>
+
+    <div class="place-card" id="card-uni" onclick="flyTo('uni')">
+      <div class="place-icon uni">🎓</div>
+      <div class="place-info">
+        <h3>제주대학교</h3>
+        <p>제주특별자치도 제주시 제주대학로 102</p>
+        <span class="badge uni">대학교</span>
+      </div>
+    </div>
+
+    <div class="aside-footer">
+      지도 데이터 © OpenStreetMap contributors
+    </div>
+  </aside>
+
+  <!-- 지도 -->
+  <div id="map"></div>
+</div>
+
+<script>
+  // ── 지도 초기화 ──
+  const map = L.map('map', {
+    center: [33.489, 126.498],
+    zoom: 13,
+    zoomControl: true
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  // ── 커스텀 아이콘 생성 ──
+  function createIcon(type, emoji) {
+    return L.divIcon({
+      className: '',
+      html: `<div class="custom-marker marker-${type}"><span>${emoji}</span></div>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 38],
+      popupAnchor: [0, -40]
+    });
+  }
+
+  // ── 장소 데이터 ──
+  const places = {
+    airport: {
+      latlng: [33.5113, 126.4930],
+      icon: createIcon('airport', '✈️'),
+      popupClass: 'airport',
+      name: '제주 국제공항',
+      desc: '제주도의 관문, 국내외 항공편이 운항하는 국제공항입니다. 연간 약 3,000만 명이 이용합니다.',
+    },
+    school: {
+      latlng: [33.5083, 126.5247],
+      icon: createIcon('school', '🏫'),
+      popupClass: 'school',
+      name: '중앙여자고등학교',
+      desc: '제주시 중심부에 위치한 여자고등학교로, 오랜 역사와 전통을 자랑합니다.',
+    },
+    uni: {
+      latlng: [33.4582, 126.5659],
+      icon: createIcon('uni', '🎓'),
+      popupClass: 'uni',
+      name: '제주대학교',
+      desc: '제주도의 대표 국립대학교로, 아라캠퍼스를 중심으로 다양한 학문을 연구합니다.',
+    }
+  };
+
+  // ── 마커 & 팝업 생성 ──
+  const markers = {};
+
+  Object.entries(places).forEach(([key, p]) => {
+    const popup = L.popup({ className: 'custom-popup', maxWidth: 240 }).setContent(`
+      <div class="popup-header ${p.popupClass}">${p.name}</div>
+      <div class="popup-body">${p.desc}</div>
+    `);
+
+    const marker = L.marker(p.latlng, { icon: p.icon })
+      .addTo(map)
+      .bindPopup(popup);
+
+    marker.on('click', () => setActive(key));
+    markers[key] = marker;
+  });
+
+  // ── 카드 클릭 → 지도 이동 ──
+  function flyTo(key) {
+    setActive(key);
+    map.flyTo(places[key].latlng, 16, { duration: 1.2 });
+    markers[key].openPopup();
+  }
+
+  function setActive(key) {
+    document.querySelectorAll('.place-card').forEach(c => c.classList.remove('active'));
+    const card = document.getElementById('card-' + key);
+    if (card) card.classList.add('active');
+  }
+</script>
+</body>
+</html>
